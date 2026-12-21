@@ -1,0 +1,16 @@
+[data-testid=stMainBlockContainer] { padding-top: 4.5rem; } h1, h2, h3 { font-stretch: 120%; }
+h1 { border-bottom: 1px solid #333; position: relative; }
+[data-testid=stHeading]:has(h1) { padding-bottom: 14px; }
+h1::before, h1::after { content: ""; position: absolute; bottom: -2px; width: 22px; height: 3px; background: #f2f2f2; }
+h1::before { left: 0; } h1::after { right: 0; }
+a[data-testid=stTopNavLink] { background: none; position: relative; }
+a[data-testid=stTopNavLink] p { color: #a6a6a6; font-size: 16px; }
+a[data-testid=stTopNavLink]:hover p, a[data-testid=stTopNavLink][aria-current] p { color: #f2f2f2; }
+a[data-testid=stTopNavLink][aria-current] p { font-weight: 600; }
+a[data-testid=stTopNavLink][aria-current]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -4px; height: 3px; background: #f0a020; }
+/* Le bouton « » » qui ouvre les filtres porte un nom, et passe à droite pour que le menu ne bouge pas d'une page à l'autre */
+[data-testid=stToolbar] > div:has(nav) > div:has([data-testid=stExpandSidebarButton]) { order: 1; width: auto; margin-right: 28px; }
+[data-testid=stExpandSidebarButton] { width: auto; padding: 0 12px; border: 1px solid #555; border-radius: 6px; color: #f2f2f2; }
+[data-testid=stExpandSidebarButton] > * { display: none; }
+[data-testid=stExpandSidebarButton]::after { content: "Menu"; font-size: 15px; }
+[data-testid=stToolbar] > div:has(nav) [data-testid=stExpandSidebarButton]::after { content: "Filtres"; }

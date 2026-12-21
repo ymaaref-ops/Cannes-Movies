@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Globe des Palmes d'or</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@100..125,400..600&display=swap">
+<style>
+  :root { --blanc: #f2f2f2; --gris: #a6a6a6; --trait: #333; --or: #f0a020; --cote: 320px; }
+  @media (max-width: 1279px) { :root { --cote: 256px; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { background: #000; color: var(--blanc); font: 15px/1.4 Saira, system-ui, sans-serif; }
+  h1, h2, p, ol, dl, dd { margin: 0; padding: 0; }
+  h1 { font-size: 27px; font-weight: 600; font-stretch: 125%; line-height: 1.15; }
+  h2 { font-size: 16px; font-weight: 600; font-stretch: 115%; }
+  button { border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--blanc); outline-offset: 1px; }
+  .note { color: var(--gris); font-size: 13px; }
+
+  #scene { position: relative; height: 100%; min-height: 600px; overflow: hidden; }
+  #globe { position: absolute; inset: 0; cursor: grab; }
+  #globe:active { cursor: grabbing; }
+  .cote { position: absolute; top: 14px; bottom: 18px; width: var(--cote); display: flex; flex-direction: column; gap: 26px; background: #000; box-shadow: 0 0 22px 22px #000; }
+  #gauche { left: 28px; overflow-y: auto; scrollbar-width: none; }
+  #droite { right: 28px; gap: 12px; }
+
+  /* Filet fin avec deux embouts épais, comme sur la référence */
+  .filet { border-top: 1px solid var(--trait); padding-top: 12px; position: relative; }
+  .filet::before, .filet::after { content: ""; position: absolute; top: -2px; width: 22px; height: 3px; background: var(--blanc); }
+  .filet::before { left: 0; } .filet::after { right: 0; }
+
+  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+  dl div { display: flex; flex-direction: column-reverse; }
+  dt { color: var(--gris); font-size: 13px; }
+  dd { font-size: 27px; font-weight: 500; font-stretch: 125%; line-height: 1.15; }
+
+  #annees { display: block; width: 100%; height: 120px; margin-top: 10px; overflow: visible; }
+  #annees rect.barre { fill: #bdbdbd; }
+  #annees.filtre rect.barre { fill: #6a6a6a; }
+  #annees g { cursor: pointer; }
+  #annees g:hover rect.barre, #annees g.choisie rect.barre { fill: var(--or); }
+  #annees rect.zone { fill: transparent; }
+  #annees g.choisie rect.zone { fill: rgba(240, 160, 32, .28); }
+  .entete { display: flex; justify-content: space-between; align-items: center; }
+  .entete button { width: 26px; height: 26px; padding: 0; text-align: center; font-size: 22px; line-height: 22px; }
+  .entete button:hover { color: var(--or); }
+  .entete button:disabled { color: #555; cursor: default; }
+  .axe { display: flex; justify-content: space-between; border-top: 1px solid var(--trait); padding-top: 3px; }
+  #lecture { min-height: 20px; }
+
+  #fiche { display: flex; flex-direction: column; min-height: 0; gap: 10px; }
+  #fiche h2 { font-size: 24px; line-height: 1.15; }
+  #retour { align-self: flex-start; color: var(--gris); padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+  #retour:hover { color: var(--blanc); }
+  #liste { list-style: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #555 transparent; }
+  #liste li { border-bottom: 1px solid #1f1f1f; }
+  #liste button { display: grid; grid-template-columns: 1fr auto 24px; gap: 8px; align-items: center; width: 100%; padding: 6px 4px; }
+  #liste button:hover { background: #161616; }
+  .traits { display: flex; gap: 3px; } .traits i { width: 3px; height: 13px; background: var(--or); }
+  .valeur { text-align: right; font-variant-numeric: tabular-nums; }
+  .film { display: grid; grid-template-columns: 48px 1fr; padding: 9px 4px; }
+  #liste li.note { padding: 9px 4px; }
+  .film .annee { color: var(--or); font-variant-numeric: tabular-nums; }
+  .film .titre { font-weight: 500; }
+  .film .real { grid-column: 2; color: var(--gris); }
+
+  #legende { position: absolute; left: calc(var(--cote) + 60px); right: calc(var(--cote) + 60px); bottom: 18px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; pointer-events: none; }
+  #legende span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--c); }
+  #legende .haut::before { width: 3px; height: 13px; border-radius: 0; vertical-align: -2px; }
+  #legende span { background: #000; padding: 2px 8px; border-radius: 3px; }
+  #legende .sans::before { content: none; }
+  #erreur { position: absolute; inset: 0 calc(var(--cote) + 60px); display: grid; place-items: center; text-align: center; color: var(--gris); }
+  .bulle { background: #000; border: 1px solid #555; padding: 7px 11px; font: 14px/1.4 Saira, system-ui, sans-serif; color: var(--blanc); }
+
+  /* Écran d'ordinateur portable : tout resserrer pour que la colonne de gauche tienne sans défiler */
+  @media (min-width: 1000px) and (max-height: 780px) {
+    .cote { gap: 12px; } #gauche h1 { font-size: 22px; } dl { gap: 6px 18px; } dd { font-size: 22px; }
+    .filet { padding-top: 9px; }
+  }
+
+  @media (max-width: 999px) {
+    html, body, #scene { height: auto; min-height: 0; }
+    #scene { display: flex; flex-direction: column; gap: 22px; padding: 8px 16px 24px; }
+    .cote, #legende, #erreur { position: static; width: auto; box-shadow: none; }
+    #globe { position: relative; inset: auto; height: 380px; order: 1; margin: 0 -16px; }
+    #erreur { order: 1; height: 200px; } #legende { order: 2; } #droite { order: 3; } #gauche { order: 4; }
+    #liste { max-height: 420px; }
+  }
+</style>
+</head>
+<body>
+<main id="scene">
+  <div id="globe" role="img" aria-label="Globe des Palmes d'or par pays. La liste des pays donne les mêmes informations au clavier."></div>
+  <p id="erreur" hidden>Le globe n'a pas pu se charger. Vérifie la connexion Internet, puis recharge la page. La liste des pays fonctionne quand même.</p>
+
+  <section id="gauche" class="cote">
+    <h1>Festival de Cannes<br>1946-2026</h1>
+    <dl class="filet" id="chiffres"></dl>
+    <div class="filet">
+      <div class="entete">
+        <h2>Films sélectionnés par an</h2>
+        <span><button id="avant" aria-label="Année précédente" title="Année précédente">‹</button><button id="apres" aria-label="Année suivante" title="Année suivante">›</button></span>
+      </div>
+      <p class="note" id="lecture" aria-live="polite"></p>
+      <svg id="annees" role="img" aria-label="Nombre de films sélectionnés chaque année"></svg>
+      <div class="axe note"><span>1946</span><span>1986</span><span>2026</span></div>
+    </div>
+    <p class="note" id="rattachement"></p>
+    <p class="note" id="passages"></p>
+    <p class="note" id="differents"></p>
+  </section>
+
+  <section id="droite" class="cote">
+    <div class="filet" id="fiche">
+      <button id="retour" hidden></button>
+      <h2 id="titre" aria-live="polite"></h2>
+      <p class="note" id="resume"></p>
+      <ol id="liste"></ol>
+    </div>
+  </section>
+
+  <div id="legende" class="note">
+    <span class="haut" style="--c:#f0a020" id="legendePalmes"></span>
+    <span class="sans" id="legendeSombre"></span>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46.2/dist/globe.gl.min.js"></script>
+<script>
+const DONNEES = /*DONNEES*/;
+const FRONTIERES = /*FRONTIERES*/;
+const PETITS = /*PETITS*/;
+const DRAPEAUX = /*DRAPEAUX*/;  // carte du monde avec les drapeaux (flag-icons 7.2.3, licence MIT)
+
+const $ = id => document.getElementById(id);
+const PAYS = DONNEES.pays;
+const noms = Object.fromEntries(FRONTIERES.features.map(f => [f.properties.code, f.properties.nom]));
+for (const [code, p] of Object.entries(PETITS)) noms[code] = p.nom;
+const nombre = n => n.toLocaleString('fr-FR');
+const compte = (n, un, plusieurs) => `${nombre(n)} ${n > 1 ? plusieurs : un}`;
+const DEBUT = 1946, FIN = 2026;
+let choisi = null, survole = null, annee = null, globe;  // annee : null = toutes les années
+// Films et Palmes d'or du pays, pour l'année choisie ou depuis 1946
+const selectionnes = code => (annee ? PAYS[code]?.annees[annee] : PAYS[code]?.films) ?? 0;
+const palmes = code => PAYS[code]?.palmes.filter(f => !annee || f.annee === annee).length ?? 0;
+
+// Crée un élément ; le texte passe par textContent, jamais par du HTML
+function creer(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+
+// ---------- Panneau de gauche ----------
+const { films, differents, courts, connus, pays, palmes: total } = DONNEES.chiffres;
+for (const [libelle, n] of [['films sélectionnés', films], ["Palmes d'or", total], ['pays représentés', pays], ['films différents*', differents]]) {
+  const bloc = creer('div');
+  bloc.append(creer('dt', '', libelle), creer('dd', '', nombre(n)));
+  $('chiffres').append(bloc);
+}
+$('rattachement').textContent = `Chaque film est rattaché au pays de son premier réalisateur, inconnu pour ${nombre(films - connus)} films.`;
+$('passages').textContent = `${nombre(films)} films sélectionnés : ${nombre(films - courts)} longs et ${nombre(courts)} courts métrages. Un film montré deux fois à Cannes compte deux fois, comme Gilda en 1946 et en 2024.`;
+$('differents').textContent = `* ${nombre(differents)} films différents : ici, chaque film ne compte qu'une fois, même s'il a été remontré.`;
+
+function tracerAnnees(serie, sujet) {
+  const svgNS = 'http://www.w3.org/2000/svg', debut = DEBUT, n = FIN - DEBUT + 1, H = 120;
+  const max = Math.max(...Object.values(serie), 1), svg = $('annees');
+  const lire = a => `${sujet}, ${a} : ${serie[a] ? compte(serie[a], 'film', 'films') : 'aucun film'}`;
+  const repos = annee ? lire(annee) : `${sujet}, maximum ${compte(max, 'film', 'films')} en ${Object.keys(serie).find(a => serie[a] === max) ?? '-'}`;
+  svg.setAttribute('viewBox', `0 0 ${n * 4} ${H}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.replaceChildren();
+  svg.classList.toggle('filtre', !!annee);
+  $('avant').disabled = annee === DEBUT;
+  $('apres').disabled = annee === FIN;
+  $('lecture').textContent = repos;
+  for (let i = 0; i < n; i++) {
+    const v = serie[debut + i] || 0, h = v / max * H, g = document.createElementNS(svgNS, 'g');
+    for (const [classe, x, y, l, t] of [['zone', i * 4, 0, 4, H], ['barre', i * 4 + .5, H - h, 3, h]]) {
+      const r = document.createElementNS(svgNS, 'rect');
+      r.setAttribute('class', classe);
+      for (const [k, w] of Object.entries({ x, y, width: l, height: t })) r.setAttribute(k, w);
+      g.append(r);
+    }
+    g.classList.toggle('choisie', debut + i === annee);
+    g.onpointerenter = () => { $('lecture').textContent = lire(debut + i); };
+    g.onclick = () => debut + i === annee ? accueil() : choisirAnnee(debut + i);
+    svg.append(g);
+  }
+  svg.onpointerleave = () => { $('lecture').textContent = repos; };
+}
+
+// ---------- Panneau de droite ----------
+function ligneFilm(f) {
+  const li = creer('li', 'film');
+  li.append(creer('span', 'annee', f.annee), creer('span', 'titre', f.titre), creer('span', 'real', f.realisateurs || 'Réalisateur non indiqué'));
+  return li;
+}
+// n : chiffre affiché ; or : nombre de traits orange (Palmes d'or)
+function lignePays(nom, n, action, or = n) {
+  const li = creer('li'), b = creer('button'), traits = creer('span', 'traits');
+  for (let i = 0; i < or; i++) traits.append(creer('i'));
+  b.append(creer('span', '', nom), traits, creer('span', 'valeur', n));
+  b.onclick = action;
+  li.append(b);
+  return li;
+}
+
+function afficher(titre, resume, lignes, retour) {
+  $('titre').textContent = titre;
+  $('resume').textContent = resume;
+  $('liste').replaceChildren(...lignes);
+  $('liste').scrollTop = 0;
+  $('retour').hidden = !retour;
+  $('retour').textContent = retour;
+}
+
+function accueil() {
+  choisi = annee = null;
+  const rang = Object.keys(PAYS).filter(palmes).sort((a, b) => palmes(b) - palmes(a) || noms[a].localeCompare(noms[b], 'fr'));
+  const lignes = rang.map(code => lignePays(noms[code], palmes(code), () => choisir(code)));
+  if (DONNEES.inconnues.length) lignes.push(lignePays('Nationalité inconnue', DONNEES.inconnues.length, inconnues));
+  afficher("Palmes d'or par pays", 'Clique sur un pays, ici ou sur le globe, pour voir ses films primés.', lignes, '');
+  tracerAnnees(DONNEES.annees, 'Tous les pays');
+  placerPoints();
+  peindre();
+}
+
+// Filtre le globe et la liste sur une année
+function choisirAnnee(a) {
+  annee = a;
+  choisi = null;
+  const total = DONNEES.annees[a] ?? 0, rang = Object.keys(PAYS).filter(selectionnes)
+    .sort((x, y) => selectionnes(y) - selectionnes(x) || noms[x].localeCompare(noms[y], 'fr'));
+  const sans = total - rang.reduce((somme, code) => somme + selectionnes(code), 0);
+  const primes = [...Object.values(PAYS).flatMap(p => p.palmes), ...DONNEES.inconnues].filter(f => f.annee === a);
+  const lignes = primes.map(ligneFilm);
+  if (total && !primes.length) lignes.push(creer('li', 'note', "Pas de Palme d'or cette année-là."));
+  lignes.push(...rang.map(code => lignePays(noms[code], selectionnes(code), () => choisir(code), palmes(code))));
+  afficher(`Cannes ${a}`, !total ? 'Pas de festival cette année-là.'
+    : `${compte(total, 'film sélectionné', 'films sélectionnés')}, ${compte(rang.length, 'pays', 'pays')}${sans ? `. ${compte(sans, 'film', 'films')} sans nationalité connue : un pays assombri a pu être sélectionné.` : '.'}`, lignes, 'Toutes les années');
+  tracerAnnees(DONNEES.annees, 'Tous les pays');
+  placerPoints();
+  peindre();
+}
+$('avant').onclick = () => choisirAnnee(annee ? annee - 1 : FIN);
+$('apres').onclick = () => choisirAnnee(annee ? annee + 1 : DEBUT);
+
+function inconnues() {
+  afficher('Nationalité inconnue', "Le site du festival n'indique pas la nationalité du réalisateur de ces Palmes d'or.", DONNEES.inconnues.map(ligneFilm), 'Revenir à tous les pays');
+}
+
+function choisir(code) {
+  choisi = code;
+  const p = PAYS[code] ?? { films: 0, annees: {}, palmes: [], a_verifier: [] };
+  const lignes = p.palmes.map(ligneFilm);
+  if (p.a_verifier.length) {
+    lignes.push(creer('li', 'film note', ''));
+    lignes.at(-1).style.display = 'block';
+    lignes.at(-1).textContent = "Aussi produit ici et Palme d'or, mais la nationalité du réalisateur manque sur le site du festival :";
+    lignes.push(...p.a_verifier.map(ligneFilm));
+  }
+  const cetteAnnee = annee ? `En ${annee} : ${selectionnes(code) ? compte(selectionnes(code), 'film sélectionné', 'films sélectionnés') : 'aucun film sélectionné'}. Depuis 1946 : ` : '';
+  afficher(noms[code], `${cetteAnnee}${p.films ? compte(p.films, 'film sélectionné', 'films sélectionnés') : 'Aucun film sélectionné'}, ${p.palmes.length ? compte(p.palmes.length, "Palme d'or", "Palmes d'or") : "aucune Palme d'or recensée"}`, lignes, annee ? `Revenir à ${annee}` : 'Revenir à tous les pays');
+  tracerAnnees(p.annees, noms[code]);
+  peindre();
+  if (globe) { globe.controls().autoRotate = false; globe.pointOfView({ ...centre(code), altitude: Math.min(globe.pointOfView().altitude, recul()) }, 900); }
+}
+$('retour').onclick = () => { annee && choisi ? choisirAnnee(annee) : accueil(); if (globe) { globe.controls().autoRotate = rotation; globe.pointOfView({ altitude: recul() }, 900); } };
+
+// ---------- Globe ----------
+const rotation = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function centre(code) {
+  if (PETITS[code]) return { lat: PETITS[code].lat, lng: PETITS[code].lng };
+  const g = FRONTIERES.features.find(f => f.properties.code === code).geometry;
+  const polygones = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  const contour = polygones.map(p => p[0]).sort((a, b) => b.length - a.length)[0];
+  const milieu = k => { const v = contour.map(p => p[k]); return (Math.min(...v) + Math.max(...v)) / 2; };
+  return { lng: milieu(0), lat: milieu(1) };
+}
+
+// Distance de la caméra pour que le globe tienne entre les deux panneaux
+function recul() {
+  const l = $('globe').clientWidth, h = $('globe').clientHeight;
+  const diametre = Math.min(h * .8, l < 1000 && h < 400 ? l * .85 : l - 2 * ($('gauche').clientWidth + 48));
+  return 1 / Math.sin(Math.atan(diametre / h * Math.tan(25 * Math.PI / 180))) - 1;
+}
+
+function peindre() {
+  if (!globe) return;
+  // Voile posé sur le drapeau : sombre si le pays n'a pas été sélectionné (cette année, ou jamais), clair au survol
+  globe.polygonCapColor(f => f === survole ? 'rgba(255,255,255,.25)' : selectionnes(f.properties.code) ? 'rgba(0,0,0,.01)' : 'rgba(0,0,0,.72)');
+  // Pays choisi : son drapeau reste visible, entouré d'orange
+  const f = FRONTIERES.features.find(f => f.properties.code === choisi);
+  globe.pathsData(!f ? [] : f.geometry.type === 'Polygon' ? [f.geometry.coordinates[0]] : f.geometry.coordinates.map(p => p[0]));
+}
+// Barres orange des Palmes d'or et points des petits pays, absents du fond de carte
+function placerPoints() {
+  $('legendePalmes').textContent = annee ? `Palme d'or ${annee}` : "Palmes d'or du pays";
+  $('legendePalmes').hidden = !Object.keys(PAYS).some(palmes);
+  $('legendeSombre').textContent = `Drapeau assombri : pays ${annee ? `non sélectionné en ${annee}` : 'jamais sélectionné'}`;
+  globe?.pointsData(Object.keys(PAYS).filter(c => palmes(c) || PETITS[c]).map(code => ({ code, ...centre(code) })));
+}
+function bulle(code) {
+  return `<div class="bulle"><strong>${noms[code]}</strong><br>${palmes(code) ? compte(palmes(code), "Palme d'or", "Palmes d'or") : selectionnes(code) ? compte(selectionnes(code), 'film sélectionné', 'films sélectionnés') : annee ? 'Non sélectionné' : 'Jamais sélectionné'}${annee ? ` en ${annee}` : ''}</div>`;
+}
+
+try {
+  const zone = $('globe');
+  globe = new Globe(zone, { animateIn: false })
+    .backgroundColor('#000').showAtmosphere(true).atmosphereColor('#ffffff').atmosphereAltitude(.09).showGraticules(true)
+    .globeImageUrl(DRAPEAUX)
+    .pathPointLat(p => p[1]).pathPointLng(p => p[0]).pathPointAlt(.009).pathColor(() => '#f0a020').pathStroke(4).pathTransitionDuration(0)
+    .polygonsData(FRONTIERES.features).polygonAltitude(.003).polygonCapCurvatureResolution(2).polygonSideColor(() => 'rgba(0,0,0,0)')
+    .polygonStrokeColor(() => '#fff').polygonsTransitionDuration(0)
+    .polygonLabel(f => bulle(f.properties.code)).onPolygonClick(f => choisir(f.properties.code))
+    .onPolygonHover(f => { survole = f; peindre(); })
+    .pointRadius(p => palmes(p.code) ? .42 : .5).pointResolution(8)
+    .pointColor(p => palmes(p.code) ? '#f0a020' : selectionnes(p.code) ? '#b4b4b4' : '#3a3a3a').pointAltitude(p => palmes(p.code) ? .03 + .018 * palmes(p.code) : .012)
+    .pointLabel(p => bulle(p.code)).onPointClick(p => choisir(p.code));
+  const c = globe.controls();
+  c.autoRotate = rotation;
+  c.autoRotateSpeed = .6;
+  c.enableZoom = innerWidth >= 1000;  // sur téléphone, la page doit pouvoir défiler
+  c.minDistance = 160; c.maxDistance = 500;
+  zone.addEventListener('pointerdown', () => { c.autoRotate = false; });
+  let premier = true;
+  new ResizeObserver(() => {
+    if (!zone.clientHeight) return;
+    globe.width(zone.clientWidth).height(zone.clientHeight);
+    globe.pointOfView(premier ? { lat: 28, lng: -10, altitude: recul() } : { altitude: recul() });
+    premier = false;
+  }).observe(zone);
+} catch (e) {
+  globe = null;
+  console.error(e);
+  $('globe').hidden = $('legende').hidden = true;
+  $('erreur').hidden = false;
+}
+accueil();
+</script>
+</body>
+</html>

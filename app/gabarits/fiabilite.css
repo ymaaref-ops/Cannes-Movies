@@ -1,0 +1,10 @@
+.pellicule { margin: 18px 0 34px; } .pellicule p { margin: 0; }
+.pellicule .mesure { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; font-size: 20px; font-weight: 600; font-stretch: 115%; }
+.pellicule .faible, .pellicule .periodes { color: #a6a6a6; font-size: 15px; }
+.pellicule .bande { margin: 10px 0 6px; background: #1c1c1c; }
+.pellicule .bande::before, .pellicule .bande::after { content: ""; display: block; height: 10px; margin: 0 5px; border: solid #1c1c1c; border-width: 2px 0;
+  background: repeating-linear-gradient(90deg, #000 0 9px, #1c1c1c 9px 20px); box-sizing: content-box; padding: 2px 0; background-clip: content-box; }
+.pellicule .images, .pellicule .periodes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; padding: 0 5px; }
+.pellicule .images span { aspect-ratio: 4 / 3; display: grid; place-items: center; font-size: clamp(15px, 2vw, 26px); font-weight: 500; font-stretch: 120%; }
+.pellicule .periodes span { text-align: center; white-space: nowrap; }
+@media (max-width: 900px) { .pellicule .periodes i { display: none; } .pellicule .periodes span { font-size: 12px; } }

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>La salle des genres</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@100..125,400..600&display=swap">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #000; color: #f2f2f2; font: 16px/1.4 Saira, system-ui, sans-serif; }
+  button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid #f2f2f2; outline-offset: -2px; }
+  p { margin: 0; }
+
+  #page { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 64px; align-items: start; padding: 4px 2px; }
+  #genres button { width: 100%; display: flex; justify-content: space-between; padding: 9px 4px; border-bottom: 1px solid #2b2b2b; text-align: left; }
+  #genres b { font-weight: 500; font-variant-numeric: tabular-nums; }
+  #genres button:hover { background: #161616; }
+  #genres [aria-pressed=true] { color: #f0a020; font-weight: 600; }
+
+  #salle { max-width: 860px; width: 100%; margin: 0 auto; }
+  #ecran { width: 74%; min-height: 150px; margin: 0 auto; padding: 18px 24px; background: #f2f2f2; color: #000; display: grid; place-content: center; text-align: center; }
+  #phrase { font-size: 33px; line-height: 1.15; font-weight: 600; font-stretch: 125%; text-wrap: balance; }
+  #detail { margin-top: 10px; font-size: 15px; color: #444; }
+  #fauteuils { display: block; width: 100%; margin-top: 22px; }
+  .siege { fill: #555; cursor: pointer; transition: fill .25s; transition-delay: calc(var(--i) * 4ms); }
+  .siege.allume { fill: #f0a020; }
+  .siege:hover { fill: #f2f2f2; transition: none; }
+
+  #periodes { display: flex; margin-top: 18px; }
+  #periodes button { flex: 1; padding: 10px 4px 4px; border-top: 1px solid #444; position: relative; color: #a6a6a6; font-size: 14px; }
+  #periodes b { display: block; color: #f2f2f2; font-size: 25px; line-height: 1.2; font-weight: 500; font-stretch: 120%; }
+  #periodes button:hover { background: #161616; }
+  #periodes [aria-pressed=true] { color: #f2f2f2; }
+  #periodes [aria-pressed=true] b { color: #f0a020; }
+  #periodes [aria-pressed=true]::before { content: ""; position: absolute; top: -2px; left: 0; right: 0; height: 3px; background: #f0a020; }
+  #legende { margin-top: 10px; text-align: center; color: #a6a6a6; font-size: 14px; }
+
+  @media (max-width: 760px) {
+    #page { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    #salle { order: -1; }
+    #ecran { width: 100%; min-height: 130px; } #phrase { font-size: 25px; }
+    #genres { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
+    #periodes { flex-wrap: wrap; } #periodes button { flex-basis: 25%; } #periodes button:first-child { flex-basis: 100%; }
+    #periodes button { font-size: 13px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .siege { transition: none; } }
+</style>
+</head>
+<body>
+<div id="page">
+  <div id="genres" role="group" aria-label="Genre"></div>
+  <div id="salle">
+    <div id="ecran" aria-live="polite"><p id="phrase"></p><p id="detail"></p></div>
+    <svg id="fauteuils" role="img" aria-label="Salle de cinéma : un fauteuil par film, sur 100 films"></svg>
+    <div id="periodes" role="group" aria-label="Période"></div>
+    <p id="legende"></p>
+  </div>
+</div>
+<script>
+const SALLE = /*SALLE*/;  // genres du plus fréquent au plus rare ; pour chaque période : total, films et fauteuils par genre
+
+const $ = id => document.getElementById(id);
+const nombre = n => n.toLocaleString('fr-FR');
+const NOMS = {  // genre : [un seul, plusieurs]
+  'Drame': ['un drame', 'des drames'], 'Documentaire': ['un documentaire', 'des documentaires'],
+  'Thriller': ['un thriller', 'des thrillers'], 'Romance': ['une romance', 'des romances'],
+  'Comédie': ['une comédie', 'des comédies'], 'Action': ["un film d'action", "des films d'action"],
+  'Aventure': ["un film d'aventure", "des films d'aventure"], 'Horreur': ["un film d'horreur", "des films d'horreur"],
+  'Science-Fiction': ['un film de science-fiction', 'des films de science-fiction'],
+  'Animation': ["un film d'animation", "des films d'animation"],
+};
+let genre = SALLE.genres[0], periode = SALLE.periodes[0];
+
+// 100 fauteuils en 7 rangs, courbés autour de l'écran : 10 devant, 19 au fond
+const RANGS = [10, 12, 13, 14, 15, 17, 19], PAS = 46;
+const svg = $('fauteuils'), sieges = [];
+svg.setAttribute('viewBox', '0 0 900 372');
+RANGS.forEach((n, rang) => {
+  const rayon = 760 + rang * 47;
+  for (let k = 0; k < n; k++) {
+    // Un rang sur deux se remplit dans l'autre sens : un genre à cheval sur deux rangs reste groupé
+    const angle = (k - (n - 1) / 2) * (rang % 2 ? -1 : 1) * PAS / rayon, s = document.createElementNS(svg.namespaceURI, 'path');
+    s.setAttribute('class', 'siege');
+    s.setAttribute('d', 'M-12 6v-15a5 5 0 0 1 5-5h14a5 5 0 0 1 5 5v15zM-19-3h4v12h30v-12h4v13a5 5 0 0 1-5 5h-28a5 5 0 0 1-5-5z');
+    s.setAttribute('transform', `translate(${450 + rayon * Math.sin(angle)} ${rayon * Math.cos(angle) - 695}) rotate(${-angle * 180 / Math.PI})`);
+    s.style.setProperty('--i', sieges.length);
+    s.append(document.createElementNS(svg.namespaceURI, 'title'));
+    s.onclick = () => { genre = s.dataset.genre; montrer(); };
+    svg.append(s);
+    sieges.push(s);
+  }
+});
+
+const boutons = (zone, liste, texte, choisir) => liste.map(x => {
+  const b = document.createElement('button'), n = document.createElement('b');
+  b.append(...(zone === 'genres' ? [texte(x), n] : [n, texte(x)]));
+  b.onclick = () => { choisir(x); montrer(); };
+  $(zone).append(b);
+  return [x, b, n];
+});
+const bGenres = boutons('genres', SALLE.genres, g => g, g => { genre = g; });
+const bPeriodes = boutons('periodes', SALLE.periodes, p => p.nom, p => { periode = p; });
+
+function montrer() {
+  const salle = Object.values(periode.places).reduce((a, b) => a + b, 0), n = periode.places[genre], films = periode.films[genre];
+  const [un, plusieurs] = NOMS[genre] ?? [`du genre ${genre}`, `du genre ${genre}`];
+  $('phrase').textContent = n ? `${n} film${n > 1 ? 's' : ''} sur ${salle} ${n > 1 ? `sont ${plusieurs}` : `est ${un}`}`
+    : films ? `Moins d'un film sur ${salle} est ${un}` : `Aucun film n'est ${un}`;
+  $('detail').textContent = `${nombre(films)} sur ${nombre(periode.total)} films classés, ${periode.nom.startsWith('Toute') ? 'toutes périodes' : periode.nom}`;
+  // Les fauteuils se remplissent rang par rang, dans l'ordre des genres
+  const places = SALLE.genres.flatMap(g => Array(periode.places[g]).fill(g));
+  sieges.forEach((s, i) => {
+    s.style.display = places[i] ? '' : 'none';
+    s.dataset.genre = places[i] ?? '';
+    s.firstChild.textContent = places[i] ?? '';
+    s.classList.toggle('allume', places[i] === genre);
+  });
+  for (const [g, b, nb] of bGenres) { b.setAttribute('aria-pressed', g === genre); nb.textContent = periode.places[g]; }
+  for (const [p, b, nb] of bPeriodes) { b.setAttribute('aria-pressed', p === periode); nb.textContent = p.places[genre]; }
+  $('legende').textContent = `Un fauteuil = un film sur ${salle}. Sous la salle : le nombre de fauteuils du genre choisi, période par période.`;
+}
+montrer();
+</script>
+</body>
+</html>

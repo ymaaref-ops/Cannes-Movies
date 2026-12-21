@@ -1,0 +1,35 @@
+.billet { --talon: 300px; display: grid; grid-template-columns: minmax(0, 1fr) var(--talon); border-radius: 6px; }
+.billet p { margin: 0; line-height: 1.4; }
+.billet.b0 { background: #f0a020; color: #000; } .billet.b1 { background: #f2f2f2; color: #000; } .billet.b2 { background: #2b2b2b; color: #f2f2f2; }
+.billet .corps { padding: 22px 30px 24px; display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 18px 32px; align-content: space-between; }
+.billet .role { grid-column: span 2; font-size: 17px; max-width: 34em; }
+.billet .nom { font-size: 30px; font-weight: 600; font-stretch: 125%; line-height: 1.15; margin-bottom: 6px; }
+.billet .info { font-size: 16px; } .billet .info > span { display: block; font-size: 14px; opacity: .8; margin-bottom: 2px; }
+.billet .info div { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.billet b { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Talon : pointillés et deux encoches noires, comme un billet à détacher */
+.billet .talon { position: relative; border-left: 2px dashed #000; padding: 18px 26px 70px; }
+.billet .talon::before, .billet .talon::after { content: ""; position: absolute; left: -12px; width: 22px; height: 22px; border-radius: 50%; background: #000; }
+.billet .talon::before { top: -11px; } .billet .talon::after { bottom: -11px; }
+.billet .total { font-size: 44px; font-weight: 600; font-stretch: 125%; line-height: 1; }
+.billet .total small { font-size: 16px; font-stretch: 100%; }
+.billet .palmes { font-weight: 600; margin-top: 4px !important; }
+.billet .note { font-size: 14px; margin-top: 4px !important; }
+.billet .barres { display: flex; align-items: flex-end; height: 46px; margin-top: 8px; }
+.billet .barres span { flex: 1; height: 100%; display: flex; align-items: flex-end; } .billet .barres span:hover { background: rgba(128, 128, 128, .45); }
+.billet .barres i { width: 72%; background: currentColor; }
+.billet .axe { display: flex; justify-content: space-between; font-size: 13px; }
+/* Le bouton Streamlit est posé sur le talon */
+[class*=st-key-billet-] { position: relative; margin-bottom: 6px; }
+[class*=st-key-billet-] [data-testid=stElementContainer]:has(button) { position: absolute; right: 26px; bottom: 18px; width: 246px; }
+[class*=st-key-billet-] button { width: 246px; border: 0; background: #000; color: #f2f2f2; }
+[class*=st-key-billet-] button:hover, [class*=st-key-billet-] button:focus-visible { background: #444; color: #fff; }
+.st-key-billet-2 button { background: #f2f2f2; color: #000; } .st-key-billet-2 button:hover, .st-key-billet-2 button:focus-visible { background: #bdbdbd; color: #000; }
+@media (max-width: 1100px) { .billet { --talon: 270px; } .billet .corps { grid-template-columns: 1fr 1fr; padding: 20px 22px; }
+  [class*=st-key-billet-] [data-testid=stElementContainer]:has(button), [class*=st-key-billet-] button { width: 216px; } }
+@media (max-width: 760px) {
+  .billet, .billet .corps { grid-template-columns: minmax(0, 1fr); } .billet .role { grid-column: auto; } .billet .corps { gap: 14px; }
+  .billet .talon { border-left: 0; border-top: 2px dashed #000; }
+  .billet .talon::before, .billet .talon::after { top: -12px; bottom: auto; left: -11px; } .billet .talon::after { left: auto; right: -11px; }
+  [class*=st-key-billet-] [data-testid=stElementContainer]:has(button) { left: 26px; right: 26px; width: auto; } [class*=st-key-billet-] button { width: 100%; }
+}

@@ -1,0 +1,9 @@
+# Environnement Python (chacun recrée le sien avec requirements.txt)
+venv/
+__pycache__/
+
+# Fichiers macOS
+.DS_Store
+
+# Sauvegarde intermédiaire du scraper (reconstruite automatiquement)
+donnees/cache/

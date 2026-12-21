@@ -1,0 +1,2 @@
+[data-testid=stMainBlockContainer] { padding: 3.75rem 0 0; max-width: none; }
+@media (min-width: 1000px) { [data-testid=stMain] iframe { height: calc(100vh - 3.75rem) !important; display: block; } }

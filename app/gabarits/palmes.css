@@ -1,0 +1,11 @@
+.mur { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 42vw), 1fr)); gap: 36px 24px; margin-top: 14px; }
+.mur a { color: inherit; text-decoration: none; display: block; }
+.mur .affiche { aspect-ratio: 320 / 430; width: 100%; object-fit: cover; display: block; background: #161616; }
+.mur .absente { display: grid; place-items: center; color: #a6a6a6; font-size: 14px; }
+.mur a:hover .affiche, .mur a:focus-visible .affiche { outline: 3px solid #f0a020; outline-offset: 3px; }
+.mur p { margin: 0; line-height: 1.35; }
+.mur .annee { color: #f0a020; font-size: 24px; font-weight: 600; font-stretch: 125%; margin-top: 12px; }
+.mur .titre { font-size: 16px; font-weight: 600; margin: 2px 0 6px; overflow-wrap: anywhere; }
+.mur .original, .mur .pays { color: #a6a6a6; font-size: 14px; }
+.mur .original { margin: -4px 0 6px; }
+.mur .real { font-size: 15px; }

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Course des pays</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@100..125,400..600&display=swap">
+<style>
+  :root { --ligne: 25px; --nom: 150px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #000; color: #f2f2f2; font: 15px/1.4 Saira, system-ui, sans-serif; }
+  button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid #f2f2f2; outline-offset: -2px; }
+
+  #commandes { display: flex; align-items: center; gap: 18px; padding: 4px 2px 14px; }
+  #lecture { border: 1px solid #555; border-radius: 6px; padding: 7px 0; width: 92px; }
+  #lecture:hover { border-color: #f0a020; color: #f0a020; }
+  #curseur { flex: 1; min-width: 60px; accent-color: #f0a020; }
+  #annee { font-size: 40px; font-weight: 600; font-stretch: 125%; line-height: 1; color: #f0a020; font-variant-numeric: tabular-nums; }
+  #etat { color: #a6a6a6; margin: 0 2px 8px; }
+
+  #course { position: relative; overflow: hidden; height: calc(30 * var(--ligne)); }
+  .pays { position: absolute; left: 0; top: 0; width: 100%; height: var(--ligne); padding: 0 2px; display: grid; grid-template-columns: 28px var(--nom) 1fr; gap: 10px; align-items: center; text-align: left; background: #000; transition: transform .3s ease; }
+  .pays img { width: 28px; height: 21px; object-fit: cover; display: block; background: #222; }
+  .pays .nom { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pays .piste { display: flex; align-items: center; gap: 8px; }
+  .pays i { height: 15px; background: #bdbdbd; border-radius: 0 4px 4px 0; transition: width .4s linear; }
+  .pays b { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .pays:hover i { background: #f0a020; } .pays:hover .nom { color: #f0a020; }
+  .pays.cache { visibility: hidden; }
+
+  dialog { width: min(900px, 94vw); height: 600px; max-height: 94%; margin: 20px auto; padding: 18px 20px; background: #000; color: inherit; border: 1px solid #555; border-radius: 10px; }
+  dialog::backdrop { background: rgba(0, 0, 0, .75); }
+  dialog[open] { display: flex; flex-direction: column; gap: 10px; }
+  .tete { display: flex; align-items: center; gap: 12px; }
+  .tete img { width: 44px; height: 33px; object-fit: cover; } .tete h2 { flex: 1; margin: 0; font-size: 20px; font-weight: 600; font-stretch: 115%; }
+  #fermer { border: 1px solid #555; border-radius: 6px; padding: 5px 12px; }
+  .tableau { overflow: auto; scrollbar-color: #555 transparent; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { position: sticky; top: 0; background: #000; color: #a6a6a6; font-weight: 400; }
+  th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid #222; vertical-align: top; }
+
+  @media (max-width: 640px) {
+    :root { --nom: 96px; } #commandes { gap: 10px; } #annee { font-size: 28px; } #lecture { width: 78px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .pays, .pays i { transition: none; } }
+</style>
+</head>
+<body>
+<div id="commandes">
+  <button id="lecture">Lecture</button>
+  <input id="curseur" type="range" aria-label="Année">
+  <span id="annee"></span>
+</div>
+<p id="etat"></p>
+<div id="course"></div>
+<dialog id="fiche" aria-labelledby="titre">
+  <div class="tete"><img id="drapeau" alt=""><h2 id="titre"></h2><button id="fermer">Fermer</button></div>
+  <div class="tableau"><table>
+    <thead><tr><th>Année</th><th>Titre</th><th>Réalisateur</th><th>Section</th><th>Prix</th></tr></thead><tbody id="films"></tbody>
+  </table></div>
+</dialog>
+<script>
+const PAYS = /*PAYS*/;                  // du plus présent au moins présent sur toute la période
+const [DEBUT, FIN] = /*BORNES*/;
+const AFFICHES = 30, DUREE = 400;       // pays visibles en même temps ; millisecondes par année
+
+const $ = id => document.getElementById(id);
+const nombre = n => n.toLocaleString('fr-FR');
+const drapeau = p => `https://cdn.jsdelivr.net/npm/flag-icons@7.2.3/flags/4x3/${p.iso2}.svg`;  // flag-icons, licence MIT
+let annee = FIN, minuterie = null;
+
+// Une ligne par pays, créée une seule fois puis déplacée ; cumul[i] = films de DEBUT à DEBUT + i
+for (const p of PAYS) {
+  let total = 0;
+  p.cumul = Array.from({ length: FIN - DEBUT + 1 }, (_, i) => total += p.annees[DEBUT + i] ?? 0);
+  p.ligne = document.createElement('button');
+  p.ligne.className = 'pays cache';
+  p.ligne.innerHTML = '<img alt=""><span class="nom"></span><span class="piste"><i></i><b></b></span>';
+  p.ligne.querySelector('.nom').textContent = p.nom;
+  p.ligne.onclick = () => ouvrir(p);
+  $('course').append(p.ligne);
+}
+
+function montrer(a) {
+  annee = a;
+  const n = p => p.cumul[a - DEBUT];
+  const rang = PAYS.filter(n).sort((x, y) => n(y) - n(x) || x.nom.localeCompare(y.nom, 'fr'));
+  const maximum = rang.length ? n(rang[0]) : 1;
+  for (const p of PAYS) {
+    const place = rang.indexOf(p), visible = place >= 0 && place < AFFICHES;
+    p.ligne.classList.toggle('cache', !visible);
+    p.ligne.style.transform = `translateY(calc(${visible ? place : AFFICHES} * var(--ligne)))`;
+    if (!visible) continue;
+    const image = p.ligne.querySelector('img');
+    if (!image.src) image.src = drapeau(p);
+    p.ligne.querySelector('i').style.width = `calc((100% - 56px) * ${n(p) / maximum})`;
+    p.ligne.querySelector('b').textContent = nombre(n(p));
+  }
+  $('annee').textContent = $('curseur').value = a;
+  const vus = Math.min(AFFICHES, rang.length);
+  $('etat').textContent = `Films cumulés de ${DEBUT} à ${a} : ${vus} pays affichés sur ${rang.length}. Clique sur un pays pour voir ses films.`;
+}
+
+function arreter() {
+  clearInterval(minuterie);
+  minuterie = null;
+  $('lecture').textContent = 'Lecture';
+}
+$('lecture').onclick = () => {
+  if (minuterie) return arreter();
+  $('lecture').textContent = 'Pause';
+  if (annee === FIN) montrer(DEBUT);
+  minuterie = setInterval(() => { if (annee < FIN) montrer(annee + 1); if (annee === FIN) arreter(); }, DUREE);
+};
+$('curseur').min = DEBUT;
+$('curseur').max = FIN;
+$('curseur').oninput = e => { arreter(); montrer(+e.target.value); };
+
+function ouvrir(p) {
+  arreter();
+  const films = p.films.filter(f => f[0] <= annee);
+  $('drapeau').src = drapeau(p);
+  $('titre').textContent = `${p.nom}, ${nombre(films.length)} film${films.length > 1 ? 's' : ''} de ${DEBUT} à ${annee}`;
+  $('films').replaceChildren(...films.map(f => {
+    const ligne = document.createElement('tr');
+    for (const texte of f) ligne.insertCell().textContent = texte;  // textContent : jamais de HTML
+    return ligne;
+  }));
+  $('fiche').showModal();
+  document.querySelector('.tableau').scrollTop = 0;
+  $('fiche').scrollIntoView({ block: 'nearest' });
+}
+$('fermer').onclick = () => $('fiche').close();
+$('fiche').onclick = e => { if (e.target === $('fiche')) $('fiche').close(); };
+
+montrer(FIN);
+</script>
+</body>
+</html>
