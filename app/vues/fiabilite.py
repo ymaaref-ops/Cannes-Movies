@@ -34,7 +34,7 @@ def afficher(selection: pd.DataFrame, films: pd.DataFrame) -> None:
     st.subheader("Règles de calcul")
     st.markdown(f"""
 - **Nationalité** : premier pays du premier réalisateur, ou du suivant s'il est inconnu.
-- **Films anciens** : un film reprogrammé compte à chaque passage à Cannes. Les {nombre(len(films))} passages correspondent à {nombre(films["cle_film"].nunique())} films différents.
+- **Films anciens** : par défaut, chaque film compte une seule fois, l'année de sa première présentation ; les copies restaurées, hommages et autres ressorties sont retirés (filtre « Chaque film compté une seule fois »). Les {nombre(len(films))} passages correspondent à {nombre(films["cle_film"].nunique())} films différents.
 - **Long ou court** : déduit de la section, car le site ne donne pas la durée de façon fiable.
 - **Genres** : déduits du synopsis par l'IA JEV, depuis 1990.
 """)

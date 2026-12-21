@@ -25,9 +25,13 @@ def barre_filtres(films: pd.DataFrame) -> tuple[pd.DataFrame, tuple[int, int]]:
     with st.sidebar:
         st.header("Filtres")
         periode = st.slider("Période", PREMIERE_ANNEE, DERNIERE_ANNEE, (PREMIERE_ANNEE, DERNIERE_ANNEE))
-        format_film = FORMATS[st.radio("Format", list(FORMATS))]
+        # Choix du groupe : l'analyse principale porte sur les longs métrages, les courts restent en filtre
+        format_film = FORMATS[st.radio("Format", list(FORMATS), index=1)]
         choix = st.multiselect("Sections", sorted(films["section"].unique()), placeholder="Toutes")
-    return filtrer(films, periode, format_film, choix), periode
+        premiere = st.toggle("Chaque film compté une seule fois", value=True, key="premiere",
+                             help="Compte chaque film l'année de sa première présentation : les copies restaurées, "
+                                  "hommages et autres ressorties sont retirés.")
+    return filtrer(films, periode, format_film, choix, premiere), periode
 
 
 def main() -> None:

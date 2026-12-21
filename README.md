@@ -1,161 +1,164 @@
-# Passation — Scraper de la rétrospective du Festival de Cannes
+# Cannes 1946-2026 : 80 ans de sélections au Festival de Cannes
 
-Ce dossier contient tout ce qu'il faut pour reprendre le projet : le code, les données déjà
-récupérées et cette notice.
+Projet de scraping Python, réalisé dans le cadre du Master IA appliquée au business.
 
-**Objectif :** récupérer tous les films présentés au Festival de Cannes de 1946 à 2026
-(rubrique *Rétrospective* de https://www.festival-cannes.com/retrospective/), avec pour
-chaque film : réalisateur(s) et leur origine, année de production, pays, prix, sélections,
-casting, crédits et synopsis.
+On récupère tous les films présentés au Festival de Cannes depuis 1946, à partir de la
+[rétrospective du site officiel](https://www.festival-cannes.com/retrospective/). On étudie ensuite comment la
+sélection a évolué selon trois axes : **la nationalité des réalisateurs**, **les sections** et **les genres**.
+Les genres n'existent pas sur le site : une IA (JEV) les déduit des synopsis.
 
-**État :** terminé et fonctionnel. Dernier scraping complet le 15/12/2026 :
-**7 128 films** et **4 826 réalisateurs**, sans erreur.
+**Site du projet : https://cannes-movies-dm5qzejebfsacrzrttswcc.streamlit.app/**
 
----
-
-## Contenu du dossier
-
-```
-passation_cannes/
-├── README.md                    ← cette notice
-├── cannes_scraper.py            ← le script (Python)
-├── requirements.txt             ← bibliothèques nécessaires
-└── donnees/
-    ├── cannes_films.csv         ← RÉSULTAT : 1 ligne par film (à ouvrir dans Excel)
-    ├── cannes_films.json        ← même chose au format JSON
-    └── cache/
-        ├── cannes_films.jsonl          ← sauvegarde brute des fiches films
-        └── cannes_realisateurs.jsonl   ← sauvegarde brute des pages réalisateurs
-```
-
-Le fichier à utiliser au quotidien est **`donnees/cannes_films.csv`**.
+| | |
+|---|---|
+| Films récupérés | **7 128** (1946-2026, 79 éditions) |
+| Réalisateurs | **4 826**, avec leur pays d'origine |
+| Palmes d'or | **97** (Grand Prix historique inclus) |
+| Films classés par genre | **2 736** (1990-2026, tous formats, hors ressorties), pour 0,11 $ d’API |
 
 ---
 
-## Installation (une seule fois)
+## L'équipe
 
-Il faut Python 3 (testé avec Python 3.14).
+| Membre | Rôle | Dossier |
+|---|---|---|
+| Léo | Scraping : le script unique d'extraction | `cannes_scraper.py`, `docs/scraping.md` |
+| Victor | Nettoyage et préparation des données | `nettoyage/` |
+| Noah | Classement des genres par IA (JEV) | `ia/` |
+| Antonin | Analyse et site Streamlit | `app/` |
+| Yecin | Chef de projet : coordination, intégration, rapport | `README.md`, `rapport/` |
+
+## Structure du dépôt
+
+```
+Cannes-Movies/
+├── cannes_scraper.py        ← LE script de scraping (tout le site, nationalités comprises)
+├── requirements.txt         ← bibliothèques du scraper et du nettoyage
+├── donnees/
+│   ├── cannes_films.json / .csv         ← données brutes du scraper (jamais modifiées à la main)
+│   ├── cannes_films_clean.json / .csv   ← données nettoyées (Victor)
+│   ├── genres_jev.csv                   ← genres attribués par l'IA (Noah)
+│   └── affiches_palmes.csv              ← affiches et titres français des Palmes d'or
+├── nettoyage/               ← script de nettoyage + choix_nettoyage.md (constats, chiffres, décisions)
+├── ia/                      ← script de classement JEV + cache des réponses déjà payées
+├── app/                     ← site Streamlit (pages, calculs, tests)
+├── docs/scraping.md         ← notice détaillée du scraper
+└── rapport/                 ← rapport et livrables PDF
+```
+
+Tous les fichiers sont reliés par la colonne **`url`**, l'identifiant unique de chaque film. Chaque étape lit les
+fichiers de l'étape précédente et écrit les siens, sans jamais modifier les données brutes :
+
+```
+cannes_scraper.py ──► cannes_films.json/.csv ──┬──► nettoyage/ ──► cannes_films_clean.csv ──┐
+                                               │                                            ├──► app/ (site)
+                                               └──► ia/ ────────► genres_jev.csv ───────────┘
+```
+
+---
+
+## Installation
+
+Python 3.12 ou plus récent.
 
 ```bash
-cd passation_cannes
+git clone https://github.com/ymaaref-ops/Cannes-Movies.git
+cd Cannes-Movies
 python3 -m venv venv
-source venv/bin/activate
+source venv/bin/activate            # Windows : venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-## Lancer le script
+## Lancer le projet, étape par étape
+
+Toutes les commandes se lancent depuis la racine du dépôt. Les données de chaque étape sont déjà dans
+`donnees/` : on peut lancer n'importe quelle étape sans refaire les précédentes.
+
+### 1. Scraping (Léo)
 
 ```bash
-cd passation_cannes
-source venv/bin/activate
-python cannes_scraper.py
+python cannes_scraper.py                     # tout le festival, 1946 → 2026 (environ 15 à 20 minutes)
 ```
 
-Options utiles :
+**Pour un test rapide**, sur deux éditions seulement :
 
-| Commande | Effet |
+```bash
+python cannes_scraper.py --start 2025 --end 2026 --workers 4
+git checkout donnees/                        # remet les données complètes du dépôt
+```
+
+> ⚠️ Avec `--start` / `--end`, le script réécrit `donnees/cannes_films.json` et `.csv` avec **seulement** les
+> années demandées. La commande `git checkout donnees/` restaure les fichiers complets. Sans elle, le nettoyage et
+> le site ne travailleraient que sur les années testées.
+
+Le fonctionnement détaillé (pages visitées, cache, reprise après interruption, colonnes) est dans
+[`docs/scraping.md`](docs/scraping.md).
+
+### 2. Nettoyage (Victor)
+
+```bash
+python nettoyage/nettoyage_cannes.py
+```
+
+Le script produit `donnees/cannes_films_clean.json` et `.csv`, et met à jour `nettoyage/choix_nettoyage.md`.
+
+### 3. Classement des genres par IA (Noah)
+
+```bash
+pip install -r ia/requirements.txt
+export TYPESAFE_API_KEY="..."                # clé JEV, jamais écrite dans le dépôt
+python ia/classement_genres.py --estimer     # coût estimé, aucun appel
+python ia/classement_genres.py
+```
+
+Les 3 699 réponses de JEV sont gardées dans `ia/cache_jev.jsonl` : relancer le script ne repaie rien. Il demande
+quand même une clé pour démarrer. Sans clé, le résultat est déjà disponible dans `donnees/genres_jev.csv`.
+Détails : [`ia/README.md`](ia/README.md).
+
+### 4. Site (Antonin)
+
+```bash
+pip install -r app/requirements.txt
+streamlit run app/app.py
+```
+
+Tests automatiques du site (27 tests : chiffres, pages, filtres) :
+
+```bash
+python -m unittest discover -s app/tests -t app
+```
+
+Le site est aussi en ligne : https://cannes-movies-dm5qzejebfsacrzrttswcc.streamlit.app/
+
+---
+
+## Règles d'analyse décidées par le groupe
+
+| Sujet | Règle |
 |---|---|
-| `python cannes_scraper.py` | toutes les années (1946 → 2026) |
-| `python cannes_scraper.py --start 2024 --end 2026` | seulement certaines années |
-| `python cannes_scraper.py --workers 4` | moins de requêtes en parallèle (défaut : 10) |
-| `python cannes_scraper.py --delay 1` | pause plus longue entre requêtes (défaut : 0,5 s) |
+| Nationalité | Premier pays du premier réalisateur crédité (ou du suivant si son origine est inconnue). |
+| Longs / courts | L'analyse principale porte sur les **longs métrages**. Les courts restent disponibles en filtre. |
+| Ressorties | Chaque film est compté **une seule fois, l'année de sa première présentation**. Les copies restaurées, hommages et autres ressorties sont retirés (filtre activé par défaut sur le site). |
+| Genres | Analysés de **1990 à 2026** seulement : avant 1990, à peine 15 % des films ont un synopsis. |
+| Genres incertains | Un film dont le genre est ambigu pour l'IA reste **sans genre** plutôt que d'être classé au hasard. |
+| Palme d'or | Compte aussi le « Grand Prix », nom de la récompense suprême avant 1955 et de 1964 à 1974. |
 
-**Bon à savoir :**
-- ⚠️ Avec `--start` / `--end`, le CSV et le JSON sont **réécrits avec seulement ces années**.
-  Pour retrouver le fichier complet, relancer sans option : ça ne prend que quelques
-  secondes, grâce au cache.
-- Le cache est déjà rempli. Relancer le script ne refait donc **que ce qui manque** et
-  régénère le CSV en quelques secondes. C'est ce qu'il faut faire après l'édition 2027 :
-  la nouvelle année sera détectée toute seule.
-- Pour **tout refaire de zéro** (par exemple si le site a mis à jour des fiches), supprimer
-  le dossier `donnees/cache/` puis relancer. Durée : environ 15 à 20 minutes.
-- Le script peut être arrêté avec Ctrl+C à tout moment. Au prochain lancement, il reprend là
-  où il s'était arrêté.
-- Erreur `command not found: python` → le `venv` n'est pas activé
-  (`source venv/bin/activate`), ou utiliser `python3`.
-- Si beaucoup de lignes `!! échec` apparaissent, le site freine le script : faire Ctrl+C
-  puis relancer avec `--workers 4 --delay 1`.
+## Principales limites
 
----
+- **Fiches anciennes incomplètes** : les synopsis, années de production et nationalités manquent surtout avant
+  1990. C'est le site du festival qui ne les donne pas, ce n'est pas une erreur du script.
+- **Genres** : dix genres seulement (pas de Western ni de Fantastique). L'Animation est sans doute sous-estimée,
+  car un synopsis dit rarement qu'un film est animé.
+- **Long ou court** : le format est déduit de la section, car le site ne donne pas la durée de façon fiable.
+- **Ressorties** : elles sont repérées à partir des sections et de l'écart entre l'année de production et l'année
+  du festival. Quelques-unes peuvent manquer quand l'année de production est inconnue.
 
-## Comment fonctionne le script
+Le détail se trouve dans [`nettoyage/choix_nettoyage.md`](nettoyage/choix_nettoyage.md) et dans le livrable IA
+(`rapport/`).
 
-1. **Liste des années** — page `/retrospective/` → 79 éditions (pas de festival en 1948
-   ni en 1950).
-2. **Liste des films par année** — page `/retrospective/<année>/` → liens vers les fiches
-   `/f/<film>/`.
-3. **Fiche de chaque film** — page `/f/<film>/` → titre, réalisateurs, sélections, prix,
-   synopsis, année de production, pays, crédits, casting.
-4. **Page de chaque réalisateur** — page `/p/<nom>/` (ex. `/p/pedro-almodovar/`) → le pays
-   écrit sous son nom = son origine. Le lien est trouvé dans les crédits du film. Chaque
-   réalisateur n'est récupéré qu'une fois, même s'il a plusieurs films.
-5. **Export** — `donnees/cannes_films.csv` et `donnees/cannes_films.json`.
+## Sources
 
-Outils : `requests` pour télécharger les pages, `BeautifulSoup` pour lire le HTML,
-`ThreadPoolExecutor` pour faire plusieurs requêtes en parallèle.
-
----
-
-## Colonnes du CSV
-
-Le séparateur est le **point-virgule** (`;`). Dans une même cellule, les listes sont séparées
-par ` | `.
-
-| Colonne | Contenu | Exemple |
-|---|---|---|
-| `titre` | titre original | `ALL ABOUT EVE` |
-| `realisateurs` | réalisateur(s) | `Jean-Pierre DARDENNE \| Luc DARDENNE` |
-| `origine_realisateurs` | origine de chaque réalisateur, dans le même ordre (`?` = non indiquée) | `Belgique \| Belgique` |
-| `annees_festival` | édition(s) où le film a été présenté | `1951` |
-| `selections` | sélection(s) | `En Compétition \| Longs Métrages` |
-| `prix` | prix reçus | `Palme d'or (Unanimité) 1955` |
-| `annee_production` | année de production | `1976` |
-| `pays` | pays de production | `France, Belgique` |
-| `casting` | acteurs (et rôle si indiqué) | `Alvilda LYNEBORG LASSEN (Agnes) \| …` |
-| `credits` | équipe technique (nom et poste) | `William GOLDMAN (Scénario / Dialogues) \| …` |
-| `synopsis` | résumé | |
-| `url` | lien vers la fiche du film | |
-
-Si Excel affiche tout dans une seule colonne : **Données → Convertir → Délimité →
-Point-virgule**.
-
----
-
-## Taux de remplissage et limites connues
-
-Les cases vides viennent du **site lui-même**, pas d'un bug : les fiches anciennes sont
-souvent incomplètes (par exemple, en 1946 et 1964, aucune année de production n'est indiquée).
-
-| Information | Films renseignés (sur 7 128) |
-|---|---|
-| Crédits | ~99 % |
-| Pays | ~88 % |
-| Origine du réalisateur | 6 129 (86 %) |
-| Casting | ~71 % |
-| Synopsis | ~58 % |
-| Année de production | ~42 % |
-| Prix | ~16 % (normal : tous les films ne sont pas primés) |
-
-Autres points :
-- 73 films ayant plusieurs réalisateurs ont un `?` pour l'un d'eux : le site n'indique pas
-  le pays de ce réalisateur.
-- 4 pages de réalisateurs sur 4 830 n'ont pas pu être récupérées.
-- Si le site change sa structure HTML, il faudra adapter les sélecteurs dans les fonctions
-  `parse_year_page`, `parse_film_page` et `parse_person_page`.
-
----
-
-## Choix faits pendant le projet
-
-- **Colonnes retirées à la demande :** section, titre français, durée, affiche.
-- **Contacts des fiches films non récupérés :** ce bloc contient des e-mails de personnes, et
-  on n'en avait pas besoin.
-- **En-têtes navigateur :** le script envoie les en-têtes d'une vraie requête Chrome (récupérés
-  avec un « curl converter »), plus le cookie de langue `wp-wpml_current_language=fr`.
-- **Pas de cookie `cf_clearance` :** c'est un jeton Cloudflare temporaire, lié à un navigateur.
-  Le réutiliser reviendrait à contourner la protection anti-robots du site, et le site répond
-  très bien sans lui.
-- **`timeout=20` dans le code :** c'est le temps d'attente maximum d'une requête, pas sa
-  durée. Le baisser n'accélère rien. Pour aller plus vite, on joue sur `--workers` et
-  `--delay`.
-- Le fichier `robots.txt` du site autorise le scraping (`Allow: /`).
+- Données : [rétrospective du Festival de Cannes](https://www.festival-cannes.com/retrospective/). Le fichier
+  `robots.txt` du site autorise le scraping (`Allow: /`).
+- IA : JEV (TypeSafe AI), [jevplayground.com](https://jevplayground.com/).
+- Carte du site : Natural Earth. Drapeaux : flag-icons (licence MIT).

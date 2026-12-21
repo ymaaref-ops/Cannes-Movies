@@ -20,7 +20,9 @@ def afficher(selection: pd.DataFrame, periode: tuple[int, int]) -> None:
                     f"{nombre(100 * compte.head(30).sum() / len(connus))} % des films. Tous les pays sont dans "
                     "« Voir les chiffres », en bas.")
     st.iframe(remplir("nationalites.html", {"PAYS": course(connus), "BORNES": periode}), height="content")
+    ressorties = bool((~films["premiere_presentation"] | films["ressortie"]).any())
     st.caption(f"Pays = nationalité du premier réalisateur, connue pour {nombre(len(connus))} films sur {nombre(len(films))}. "
-               "Un film ancien reprogrammé compte l'année de son passage à Cannes.")
+               + ("Un film ancien reprogrammé compte l'année de son passage à Cannes." if ressorties else
+                  "Chaque film compte l'année de sa première présentation : les ressorties sont retirées."))
     tous = compte.rename_axis("Pays").reset_index(name="Films")
     chiffres(tous.assign(part=100 * tous["Films"] / len(connus)), {"part": "Part (%)"})

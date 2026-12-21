@@ -107,6 +107,10 @@ class TestCalculs(unittest.TestCase):
         self.assertEqual(len(stats.filtrer(self.films, periode, "court", [])), 1784)
         self.assertEqual(len(stats.filtrer(self.films, (1978, 2026), None, ["Un Certain Regard"])), 949)
         self.assertEqual(len(stats.filtrer(self.films, (1948, 1948), None, [])), 0)  # pas de festival
+        # Règle du groupe : chaque film compté à sa première présentation, ressorties retirées
+        self.assertEqual(len(stats.filtrer(self.films, periode, None, [], True)), 6327)
+        self.assertEqual(len(stats.filtrer(self.films, periode, "long", [], True)), 4544)
+        self.assertEqual(len(stats.genres_classes(stats.filtrer(self.films, periode, None, [], True))), 2732)
 
     def test_filtre_annee(self):
         d = stats.donnees_accueil(self.films)

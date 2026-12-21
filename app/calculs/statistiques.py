@@ -11,8 +11,20 @@ SECTIONS_FRANCAISES = ["Perspectives cinéma français", "Cinémas en France"]
 
 # ---------- Périmètres ----------
 
-def filtrer(films: pd.DataFrame, periode: tuple[int, int], format_film: str | None, sections: list[str]) -> pd.DataFrame:
+def premieres_presentations(films: pd.DataFrame) -> pd.DataFrame:
+    """Chaque film compté une seule fois, l'année de sa première présentation.
+
+    On retire les re-présentations repérées par Victor (premiere_presentation) et les ressorties repérées par Noah
+    (copies restaurées, hommages, films présentés 3 ans ou plus après leur production).
+    """
+    return films[films["premiere_presentation"] & ~films["ressortie"]]
+
+
+def filtrer(films: pd.DataFrame, periode: tuple[int, int], format_film: str | None, sections: list[str],
+            premiere_seulement: bool = False) -> pd.DataFrame:
     """Films qui respectent les filtres ; format_film=None et sections=[] veulent dire « tout garder »."""
+    if premiere_seulement:
+        films = premieres_presentations(films)
     films = films[films["annee"].between(*periode)]
     if format_film:
         films = films[films["format"] == format_film]
