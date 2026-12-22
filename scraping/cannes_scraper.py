@@ -10,20 +10,25 @@ Pour chaque réalisateur : https://www.festival-cannes.com/p/<slug>/
   -> origine (pays affiché sous son nom)
 
 Usage :
-    python cannes_scraper.py                     # toutes les années
-    python cannes_scraper.py --start 2024 --end 2026
+    python cannes_scraper.py --test              # test rapide : 5 films -> donnees_test/
+    python cannes_scraper.py --test 20 --start 1960 --end 1960
+    python cannes_scraper.py --start 2024 --end 2026   # quelques années -> donnees_test/
+    python cannes_scraper.py                     # scraping complet -> donnees/
     python cannes_scraper.py --workers 4         # moins de requêtes en parallèle
 
-Le script est reprenable : chaque film / réalisateur scrapé est écrit tout de suite dans
-donnees/cache/cannes_films.jsonl et donnees/cache/cannes_realisateurs.jsonl. Si tu l'arrêtes
-(Ctrl+C) et le relances, il saute ce qui est déjà fait. À la fin il génère
-donnees/cannes_films.json et donnees/cannes_films.csv.
+Seul le scraping complet (sans --test, --start ni --end) écrit dans donnees/ :
+les données complètes ne peuvent donc pas être écrasées par un test.
+
+Reprenable : chaque page scrapée est écrite tout de suite dans donnees/cache/ (le dossier
+donnees/ est à côté de scraping/). Si tu l'arrêtes (Ctrl+C) et le relances, il saute ce qui
+est déjà fait.
+À la fin il génère donnees/cannes_films.json et donnees/cannes_films.csv.
 """
 
 import argparse
 import csv
 import json
-import re
+import shutil
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -58,13 +63,19 @@ HEADERS = {
 }
 COOKIES = {"wp-wpml_current_language": "fr"}  # force la version française du site
 
-OUT_DIR = Path(__file__).parent / "donnees"          # résultats finaux (CSV + JSON)
-CACHE_DIR = OUT_DIR / "cache"                          # sauvegarde au fil de l'eau (reprise)
-CACHE_DIR.mkdir(parents=True, exist_ok=True)
-JSONL_FILE = CACHE_DIR / "cannes_films.jsonl"
-DIRECTORS_FILE = CACHE_DIR / "cannes_realisateurs.jsonl"
-JSON_FILE = OUT_DIR / "cannes_films.json"
-CSV_FILE = OUT_DIR / "cannes_films.csv"
+ROOT = Path(__file__).resolve().parent.parent  # racine du projet : scraping/ et donnees/
+DATA_DIR = ROOT / "donnees"        # données complètes (scraping complet uniquement)
+TEST_DIR = ROOT / "donnees_test"   # tout autre lancement (mode test, --start/--end)
+
+
+def chemins(dossier):
+    """Renvoie les 4 fichiers utilisés par le script, à l'intérieur d'un dossier donné."""
+    cache = dossier / "cache"  # sauvegarde au fil de l'eau (permet la reprise)
+    cache.mkdir(parents=True, exist_ok=True)
+    return {"films_cache": cache / "cannes_films.jsonl",
+            "realisateurs_cache": cache / "cannes_realisateurs.jsonl",
+            "json": dossier / "cannes_films.json",
+            "csv": dossier / "cannes_films.csv"}
 
 _local = threading.local()
 
@@ -96,7 +107,8 @@ def fetch(url, delay, retries=3):
 
 
 def clean(text):
-    return re.sub(r"\s+", " ", text or "").strip()
+    """Supprime les retours à la ligne et les espaces en trop : '  A \\n B ' -> 'A B'."""
+    return " ".join((text or "").split())
 
 
 # ---------------------------------------------------------------- années
@@ -104,8 +116,16 @@ def clean(text):
 def get_years(delay):
     """Liste des années disponibles (il n'y a pas eu de festival en 1948 et 1950)."""
     html = fetch(RETRO_URL, delay)
-    years = sorted({int(y) for y in re.findall(r"/retrospective/(\d{4})/", html or "")})
-    return years or list(range(1946, 2027))
+    years = set()
+    if html:
+        # les années sont dans le menu déroulant de la page :
+        # <option value="https://www.festival-cannes.com/retrospective/1946/">
+        for option in BeautifulSoup(html, "html.parser").find_all("option", value=True):
+            morceaux = option["value"].rstrip("/").split("/")
+            if len(morceaux) >= 2 and morceaux[-2] == "retrospective" \
+                    and len(morceaux[-1]) == 4 and morceaux[-1].isdigit():
+                years.add(int(morceaux[-1]))
+    return sorted(years) or list(range(1946, 2027))
 
 
 def parse_year_page(html):
@@ -162,8 +182,12 @@ def parse_film_page(html, url):
     meta = next((d for d in soup.select("div.text-sm") if "Réalisé par" in d.get_text()
                  or "Année de production" in d.get_text()), None)
     if meta:
-        m = re.search(r"Année de production\s*:\s*(\d{4})", meta.get_text("\n"))
-        film["annee_production"] = m.group(1) if m else ""
+        # chaque info est sur sa propre ligne : "Année de production : 1976"
+        for ligne in meta.get_text("\n").splitlines():
+            if "Année de production" in ligne and ":" in ligne:
+                valeur = ligne.split(":", 1)[1].strip()
+                if valeur[:4].isdigit():
+                    film["annee_production"] = valeur[:4]
         film["pays"] = ", ".join(clean(p.get_text()) for p in meta.select("[itemprop=countryOfOrigin]"))
 
     film["credits"] = parse_people_list(soup, "Crédits")
@@ -244,12 +268,12 @@ def scrape_all(urls, parse, out_path, label, args):
     return done
 
 
-def export(films):
-    JSON_FILE.write_text(json.dumps(films, ensure_ascii=False, indent=2), encoding="utf-8")
+def export(films, json_file, csv_file):
+    json_file.write_text(json.dumps(films, ensure_ascii=False, indent=2), encoding="utf-8")
 
     cols = ["titre", "realisateurs", "origine_realisateurs", "annees_festival", "selections",
             "prix", "annee_production", "pays", "casting", "credits", "synopsis", "url"]
-    with CSV_FILE.open("w", newline="", encoding="utf-8-sig") as fh:  # utf-8-sig = OK dans Excel
+    with csv_file.open("w", newline="", encoding="utf-8-sig") as fh:  # utf-8-sig = OK dans Excel
         w = csv.DictWriter(fh, fieldnames=cols, delimiter=";")
         w.writeheader()
         for f in films:
@@ -270,14 +294,33 @@ def export(films):
 
 def main():
     ap = argparse.ArgumentParser(description="Scraper rétrospective Festival de Cannes")
-    ap.add_argument("--start", type=int, default=1946)
-    ap.add_argument("--end", type=int, default=2026)
+    ap.add_argument("--start", type=int, help="première année (défaut : toutes)")
+    ap.add_argument("--end", type=int, help="dernière année (défaut : toutes)")
+    ap.add_argument("--test", type=int, nargs="?", const=5, metavar="N",
+                    help="mode test : seulement N films (5 par défaut), écrits dans donnees_test/")
     ap.add_argument("--workers", type=int, default=10, help="requêtes en parallèle")
     ap.add_argument("--delay", type=float, default=0.5, help="pause avant chaque requête (s)")
     args = ap.parse_args()
 
+    # 0) où écrire ? Seul un scraping complet écrit dans donnees/ : un test ou un
+    #    lancement limité à quelques années écrit dans donnees_test/, pour ne jamais
+    #    écraser les données complètes.
+    complet = args.test is None and args.start is None and args.end is None
+    if args.test is not None:
+        shutil.rmtree(TEST_DIR, ignore_errors=True)  # un test repart toujours de zéro
+    dossier = DATA_DIR if complet else TEST_DIR
+    fichiers = chemins(dossier)
+    print(f"Mode {'complet' if complet else 'test'} : résultats dans {dossier.name}/")
+
     # 1) liste des films par année
-    years = [y for y in get_years(args.delay) if args.start <= y <= args.end]
+    toutes = get_years(args.delay)
+    if args.test is not None and args.start is None and args.end is None:
+        toutes = toutes[-1:]  # par défaut, le test ne regarde que la dernière édition
+    debut = args.start if args.start is not None else toutes[0]
+    fin = args.end if args.end is not None else toutes[-1]
+    years = [y for y in toutes if debut <= y <= fin]
+    if not years:
+        raise SystemExit(f"Aucune édition entre {debut} et {fin}.")
     print(f"{len(years)} années à traiter : {years[0]} -> {years[-1]}")
     annees = {}  # url du film -> [années où il apparaît]
     for year in years:
@@ -289,15 +332,11 @@ def main():
             if year not in annees[u]:
                 annees[u].append(year)
 
-    # 2) fiches films. Les fiches du cache sans "realisateurs_pages" (ancienne version
-    #    du script) sont re-scrapées pour récupérer le lien vers la page du réalisateur.
-    cache = load_jsonl(JSONL_FILE)
-    stale = {u for u, f in cache.items() if "realisateurs_pages" not in f}
-    if stale:
-        print(f"\n{len(stale)} fiches du cache viennent de l'ancienne version : on les refait.")
-        JSONL_FILE.write_text("".join(json.dumps(f, ensure_ascii=False) + "\n"
-                                      for u, f in cache.items() if u not in stale), encoding="utf-8")
-    films_done = scrape_all(list(annees), parse_film_page, JSONL_FILE, "film", args)
+    if args.test is not None:  # mode test : on ne garde que les N premiers films
+        annees = dict(list(annees.items())[:args.test])
+
+    # 2) fiche de chaque film
+    films_done = scrape_all(list(annees), parse_film_page, fichiers["films_cache"], "film", args)
 
     # 3) pages des réalisateurs (une seule fois par réalisateur)
     director_urls = []
@@ -305,7 +344,8 @@ def main():
         for p in films_done.get(u, {}).get("realisateurs_pages", []):
             if p not in director_urls:
                 director_urls.append(p)
-    directors = scrape_all(director_urls, parse_person_page, DIRECTORS_FILE, "réalisateur", args)
+    directors = scrape_all(director_urls, parse_person_page, fichiers["realisateurs_cache"],
+                           "réalisateur", args)
 
     # 4) export final
     films = []
@@ -319,8 +359,9 @@ def main():
         f["origine_realisateurs"] = [] if set(origines) == {"?"} else origines
         films.append(f)
     films.sort(key=lambda f: (min(f["annees_festival"]), f["titre"]))
-    export(films)
-    print(f"\n{len(films)} films exportés -> {CSV_FILE.name} et {JSON_FILE.name}")
+    export(films, fichiers["json"], fichiers["csv"])
+    print(f"\n{len(films)} films exportés -> {dossier.name}/cannes_films.csv "
+          f"et {dossier.name}/cannes_films.json")
 
 
 if __name__ == "__main__":
