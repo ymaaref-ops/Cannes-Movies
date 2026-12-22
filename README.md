@@ -22,7 +22,7 @@ Les genres n'existent pas sur le site : une IA (JEV) les déduit des synopsis.
 
 | Membre | Rôle | Dossier |
 |---|---|---|
-| Léo | Scraping : le script unique d'extraction | `cannes_scraper.py`, `docs/scraping.md` |
+| Léo | Scraping : le script unique d'extraction | `scraping/` |
 | Victor | Nettoyage et préparation des données | `nettoyage/` |
 | Noah | Classement des genres par IA (JEV) | `ia/` |
 | Antonin | Analyse et site Streamlit | `app/` |
@@ -32,7 +32,7 @@ Les genres n'existent pas sur le site : une IA (JEV) les déduit des synopsis.
 
 ```
 Cannes-Movies/
-├── cannes_scraper.py        ← LE script de scraping (tout le site, nationalités comprises)
+├── scraping/                ← LE script de scraping (tout le site, nationalités comprises) et sa notice
 ├── requirements.txt         ← bibliothèques du scraper et du nettoyage
 ├── donnees/
 │   ├── cannes_films.json / .csv         ← données brutes du scraper (jamais modifiées à la main)
@@ -42,7 +42,6 @@ Cannes-Movies/
 ├── nettoyage/               ← script de nettoyage + choix_nettoyage.md (constats, chiffres, décisions)
 ├── ia/                      ← script de classement JEV + cache des réponses déjà payées
 ├── app/                     ← site Streamlit (pages, calculs, tests)
-├── docs/scraping.md         ← notice détaillée du scraper
 └── rapport/                 ← rapport et livrables PDF
 ```
 
@@ -50,9 +49,9 @@ Tous les fichiers sont reliés par la colonne **`url`**, l'identifiant unique de
 fichiers de l'étape précédente et écrit les siens, sans jamais modifier les données brutes :
 
 ```
-cannes_scraper.py ──► cannes_films.json/.csv ──┬──► nettoyage/ ──► cannes_films_clean.csv ──┐
-                                               │                                            ├──► app/ (site)
-                                               └──► ia/ ────────► genres_jev.csv ───────────┘
+scraping/cannes_scraper.py ──► cannes_films.json/.csv ──┬──► nettoyage/ ──► cannes_films_clean.csv ──┐
+                                                        │                                            ├──► app/ (site)
+                                                        └──► ia/ ────────► genres_jev.csv ───────────┘
 ```
 
 ---
@@ -77,22 +76,21 @@ Toutes les commandes se lancent depuis la racine du dépôt. Les données de cha
 ### 1. Scraping (Léo)
 
 ```bash
-python cannes_scraper.py                     # tout le festival, 1946 → 2026 (environ 15 à 20 minutes)
+python scraping/cannes_scraper.py            # tout le festival, 1946 → 2026 (environ 15 à 20 minutes)
 ```
 
-**Pour un test rapide**, sur deux éditions seulement :
+**Pour un test rapide**, sur 5 films de la dernière édition (moins d'une minute) :
 
 ```bash
-python cannes_scraper.py --start 2025 --end 2026 --workers 4
-git checkout donnees/                        # remet les données complètes du dépôt
+python scraping/cannes_scraper.py --test
 ```
 
-> ⚠️ Avec `--start` / `--end`, le script réécrit `donnees/cannes_films.json` et `.csv` avec **seulement** les
-> années demandées. La commande `git checkout donnees/` restaure les fichiers complets. Sans elle, le nettoyage et
-> le site ne travailleraient que sur les années testées.
+Un test, ou un lancement limité à quelques années (`--start` / `--end`), écrit dans `donnees_test/` : les données
+complètes de `donnees/` ne peuvent pas être écrasées.
 
 Le fonctionnement détaillé (pages visitées, cache, reprise après interruption, colonnes) est dans
-[`docs/scraping.md`](docs/scraping.md).
+[`scraping/README.md`](scraping/README.md). Le processus et le code expliqué sont dans
+`rapport/Rapport_scraping_Leo.pdf`.
 
 ### 2. Nettoyage (Victor)
 

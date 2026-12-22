@@ -7,3 +7,6 @@ __pycache__/
 
 # Sauvegarde intermédiaire du scraper (reconstruite automatiquement)
 donnees/cache/
+
+# Résultats du mode test du scraper (jamais les données de référence)
+donnees_test/
