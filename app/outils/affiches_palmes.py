@@ -1,8 +1,9 @@
 """
 Complément du site : affiche et titre français des 97 Palmes d'or.
 
-Le scraping du projet est fait par cannes_scraper.py (Léo). Ce petit script ajoute seulement
-les deux informations dont la page « Palmes d'or » a besoin.
+Le scraping du projet est fait par scraping/cannes_scraper.py (Léo). Ce petit script ajoute seulement
+les deux informations dont la page « Palmes d'or » a besoin, retirées du scraping principal car
+elles ne servent à aucune analyse.
 
 Lit les adresses des fiches dans donnees/cannes_films_clean.csv (films où palme_or est vrai),
 ouvre chaque fiche du site du festival et écrit donnees/affiches_palmes.csv :
