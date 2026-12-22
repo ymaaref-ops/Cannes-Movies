@@ -7,8 +7,6 @@ On récupère tous les films présentés au Festival de Cannes depuis 1946, à p
 sélection a évolué selon trois axes : **la nationalité des réalisateurs**, **les sections** et **les genres**.
 Les genres n'existent pas sur le site : une IA (JEV) les déduit des synopsis.
 
-**Site du projet : https://cannes-movies-dm5qzejebfsacrzrttswcc.streamlit.app/**
-
 | | |
 |---|---|
 | Films récupérés | **7 128** (1946-2026, 79 éditions) |
@@ -38,7 +36,7 @@ Cannes-Movies/
 │   ├── cannes_films.json / .csv         ← données brutes du scraper (jamais modifiées à la main)
 │   ├── cannes_films_clean.json / .csv   ← données nettoyées (Victor)
 │   ├── genres_jev.csv                   ← genres attribués par l'IA (Noah)
-│   └── affiches_palmes.csv              ← affiches et titres français des Palmes d'or
+│   └── affiches_palmes.csv              ← affiches et titres français des Palmes d'or (app/outils/)
 ├── nettoyage/               ← script de nettoyage + choix_nettoyage.md (constats, chiffres, décisions)
 ├── ia/                      ← script de classement JEV + cache des réponses déjà payées
 ├── app/                     ← site Streamlit (pages, calculs, tests)
@@ -53,6 +51,12 @@ scraping/cannes_scraper.py ──► cannes_films.json/.csv ──┬──► n
                                                         │                                            ├──► app/ (site)
                                                         └──► ia/ ────────► genres_jev.csv ───────────┘
 ```
+
+Un seul fichier de `donnees/` ne découle pas du scraping de Léo : `affiches_palmes.csv`. Il est produit par
+`app/outils/affiches_palmes.py`, un petit complément du site qui relit les 97 fiches des Palmes d'or pour y prendre
+l'affiche et le titre français. Ces deux informations servent seulement à la page « Palmes d'or » du site : elles
+avaient été retirées du scraping principal, car elles ne servent à aucune analyse. Aucune image n'est copiée, le
+fichier garde seulement l'adresse de l'image sur le site du festival. Détails dans [`app/README.md`](app/README.md).
 
 ---
 
@@ -125,8 +129,6 @@ Tests automatiques du site (27 tests : chiffres, pages, filtres) :
 ```bash
 python -m unittest discover -s app/tests -t app
 ```
-
-Le site est aussi en ligne : https://cannes-movies-dm5qzejebfsacrzrttswcc.streamlit.app/
 
 ---
 
