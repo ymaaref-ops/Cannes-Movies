@@ -18,17 +18,26 @@ Une connexion internet est nécessaire pour le globe, les drapeaux, la police et
 Les dossiers n'échangent que des fichiers, reliés par la colonne `url`. Le site n'importe le code de personne.
 
 ```
-cannes_scraper.py (Léo) ──► cannes_films.csv / .json
-                               │
-                               ├──► nettoyage/nettoyage_cannes.py (Victor) ──► cannes_films_clean.csv ──┐
-                               │                                                                        ├──► app/ (Antonin)
-                               └──► ia/classement_genres.py (Noah) ──────────► genres_jev.csv ──────────┤
-                                                                                                        │
-                                    app/outils/affiches_palmes.py (Antonin) ─► affiches_palmes.csv ─────┘
+scraping/cannes_scraper.py (Léo) ──► cannes_films.csv / .json
+                                        │
+                                        ├──► nettoyage/nettoyage_cannes.py (Victor) ──► cannes_films_clean.csv ──┐
+                                        │                                                                        ├──► app/ (Antonin)
+                                        └──► ia/classement_genres.py (Noah) ──────────► genres_jev.csv ──────────┤
+                                                                                                                 │
+                                             app/outils/affiches_palmes.py (Antonin) ─► affiches_palmes.csv ─────┘
 ```
 
-`affiches_palmes.py` complète le scraping de Léo pour une seule page : il relit les fiches des 97 Palmes d'or pour y
-prendre l'affiche et le titre français.
+**Deux scripts de récupération, deux rôles différents :**
+
+| | `scraping/cannes_scraper.py` (Léo) | `app/outils/affiches_palmes.py` (Antonin) |
+|---|---|---|
+| Rôle | LE scraping du projet : toutes les données analysées | complément d'affichage pour une seule page du site |
+| Pages lues | 7 128 fiches de films et 4 830 pages de réalisateurs | les 97 fiches des Palmes d'or |
+| Résultat | `donnees/cannes_films.json` / `.csv` | `donnees/affiches_palmes.csv` : affiche et titre français |
+| Utilisé par | nettoyage, IA, toutes les statistiques | la page « Palmes d'or » uniquement |
+
+L'affiche et le titre français avaient été retirés du script de Léo à la demande du groupe, car ils ne servent à
+aucune analyse. Aucune image n'est copiée : le fichier ne garde que l'adresse de l'image sur le site du festival.
 
 ## Organisation du code
 
