@@ -1,5 +1,7 @@
 # Cannes 1946-2026 : 80 ans de sélections au Festival de Cannes
 
+**Site en ligne :** https://cannes-movies.streamlit.app/
+
 Projet de scraping Python, réalisé dans le cadre du Master IA appliquée au business.
 
 On récupère tous les films présentés au Festival de Cannes depuis 1946, à partir de la
